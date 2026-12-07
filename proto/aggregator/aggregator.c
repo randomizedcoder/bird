@@ -204,6 +204,13 @@ aggregator_bucket_update(struct aggregator_proto *p, struct aggregator_bucket *b
   /* Actually run the filter */
   enum filter_return fret = f_eval_rte(p->merge_by, &new, rte_update_pool, 1, &val, 0);
 
+  if (fret < F_ACCEPT)
+  {
+    static struct tbf rl_merge = TBF_DEFAULT_LOG_LIMITS;
+    log_rl(&rl_merge, L_ERR "%s: Merge filter did not return accept nor reject", p->p.name);
+    fret = F_ERROR;
+  }
+
   /* Src must be stored now, rte_update2() may return new */
   struct rte_src *new_src = new ? new->src : NULL;
 
