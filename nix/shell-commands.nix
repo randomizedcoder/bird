@@ -81,6 +81,7 @@ let
         nix build .#analysis-standard         + flawfinder, scan-build, gcc warnings
         nix build .#analysis-deep             + gcc -fanalyzer, semgrep
         nix build .#analysis-<tool>           one tool (see nix/README.md)
+        nix build .#analysis-borrir           borrIR borrow checker (LLVM IR)
         nix build .#analysis-sanitizers       ASan+UBSan make check
         nix build .#analysis-tsan             TSan make check
         nix build .#analysis-valgrind         unit tests under valgrind

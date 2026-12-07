@@ -21,7 +21,7 @@ nix build .#fuzz && FUZZ_TIME=600 ./result/bin/run-fuzzers
 nix run .#fuzz-campaign -- --hours 12               # long, resumable fuzzing
 nix run .#fuzz-coverage -- ~/bird-fuzz              # source coverage of a corpus
 
-nix flake check                     # nix-fmt, deadnix, statix, bird, triage tests, fuzz replay
+nix flake check                     # nix-fmt, deadnix, statix, bird, triage tests, borrIR self-test, fuzz replay
 nix fmt                             # format the Nix files
 ```
 
@@ -35,6 +35,7 @@ nix fmt                             # format the Nix files
 | `analysis-standard` | quick, plus flawfinder, scan-build and gcc warnings. |
 | `analysis-deep` | standard, plus `gcc -fanalyzer` and semgrep (BIRD rules). |
 | `analysis-<tool>` | One tool on its own: `clang-tidy`, `cppcheck`, `flawfinder`, `semgrep`, `clang-analyzer`, `gcc-warnings` or `gcc-analyzer`. |
+| `analysis-borrir` | [borrIR](https://github.com/fzakaria/borrir) LLVM-IR borrow checker (use after free, double free, leaks, stack escapes), with BIRD's alloc/free pairs from `analysis/borrir/ownership.json`. Not in the aggregates. |
 | `analysis-sanitizers` | ASan, LSan and UBSan build (BIRD's `--enable-asan --enable-ubsan`), running `make check`. |
 | `analysis-tsan` | TSan build (clang, `--enable-tsan`), running `make check`. |
 | `analysis-valgrind` | Each unit test under valgrind memcheck (`-f`, no fork). |
@@ -82,6 +83,8 @@ nix/
     flawfinder.nix        libc hazard scan
     semgrep.nix           semgrep-rules.yaml (wire lengths, bsnprintf, ASSERT) + fixtures
     clang-analyzer.nix    scan-build with BIRD's static-scan checkers + security/taint
+    borrir.nix            borrIR borrow checker: report + selftest
+    borrir/               driver, BIRD ownership rules, selftest fixtures
     gcc.nix               gcc-warnings, gcc-analyzer
     sanitizers.nix        ASan+UBSan, TSan make-check runs
     valgrind.nix          memcheck over every unit test

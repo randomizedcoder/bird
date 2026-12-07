@@ -27,6 +27,11 @@
     # semgrep from nixos-unstable currently fails to build (patchelf on
     # semgrep-core); take it from the stable channel until that is fixed.
     nixpkgs-semgrep.url = "github:NixOS/nixpkgs/nixos-26.05";
+    # LLVM-IR borrow checker (nix/analysis/borrir.nix), pinned by rev.
+    borrir = {
+      url = "github:fzakaria/borrir/1790d74c7335ebb0fed9173d60cffad94fcecd02";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   # Linux-only: the netlink sysdep, libFuzzer and the sanitizer / valgrind
@@ -37,6 +42,7 @@
       nixpkgs,
       flake-utils,
       nixpkgs-semgrep,
+      borrir,
     }:
     flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       system:
@@ -69,7 +75,10 @@
         shellCommands = import ./nix/shell-commands.nix { inherit ctx; };
         devshell = import ./nix/devshell.nix { inherit ctx shellCommands; };
 
-        analysis = import ./nix/analysis { inherit ctx src; };
+        analysis = import ./nix/analysis {
+          inherit ctx src;
+          borrir = borrir.packages.${system}.default;
+        };
 
         checks = import ./nix/checks {
           inherit pkgs;
@@ -98,6 +107,9 @@
           analysis-gcc-warnings = analysis.gcc-warnings;
           analysis-gcc-analyzer = analysis.gcc-analyzer;
 
+          # LLVM-IR borrow checker.
+          analysis-borrir = analysis.borrir;
+
           # Dynamic analysis: sanitizer builds running `make check`.
           analysis-sanitizers = analysis.sanitizers;
           analysis-tsan = analysis.thread-sanitizer;
@@ -112,7 +124,7 @@
 
         checks = checks // {
           inherit bird;
-          inherit (analysis) fuzz-replay triage-tests;
+          inherit (analysis) fuzz-replay triage-tests borrir-selftest;
         };
 
         # nix run .#fuzz-campaign -- --hours 12   (long, resumable fuzzing)

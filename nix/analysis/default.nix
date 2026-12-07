@@ -7,6 +7,7 @@
 #   flawfinder, semgrep            raw-source scanners (semgrep: BIRD rules)
 #   gcc-warnings, gcc-analyzer     full builds with extra diagnostics
 #   clang-analyzer                 scan-build path-sensitive analysis
+#   borrir                         LLVM-IR borrow checker (not in the aggregates)
 #
 # Aggregate levels (each also runs the triage prioritiser):
 #   quick     = clang-tidy + cppcheck
@@ -20,7 +21,11 @@
 #   nix build .#analysis-quick | .#analysis-standard | .#analysis-deep
 #   nix build .#analysis-cppcheck   (etc. per-tool)
 
-{ ctx, src }:
+{
+  ctx,
+  src,
+  borrir,
+}:
 
 let
   inherit (ctx) pkgs lib;
@@ -54,6 +59,15 @@ let
   semgrep = import ./semgrep.nix { inherit pkgs mkSourceReport roots; };
   gccTargets = import ./gcc.nix { inherit ctx src; };
   clang-analyzer = import ./clang-analyzer.nix { inherit ctx src; };
+
+  borrirTargets = import ./borrir.nix {
+    inherit
+      ctx
+      compileDb
+      roots
+      borrir
+      ;
+  };
 
   # ── Dynamic analysis (not part of the static triage aggregates) ─
   sanitizerTargets = import ./sanitizers.nix { inherit ctx src; };
@@ -157,6 +171,8 @@ in
     ;
   inherit (gccTargets) gcc-warnings gcc-analyzer;
   inherit (sanitizerTargets) sanitizers thread-sanitizer;
+  borrir = borrirTargets.report;
+  borrir-selftest = borrirTargets.selftest;
   inherit (fuzzTargets)
     fuzzers
     fuzz-run
