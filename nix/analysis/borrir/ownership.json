@@ -1,0 +1,25 @@
+[
+  {"description": "resource.h blocks; the pool is only used, not kept", "match": "mb_allocz?|mb_v?sprintf", "returns": "alloc", "borrows": "all"},
+  {"description": "mb_realloc frees the old block", "match": "mb_realloc", "returns": "alloc", "frees": 0},
+  {"description": "mb_free(m)", "match": "mb_free", "frees": 0},
+  {"description": "slab objects", "match": "sl_allocz?", "returns": "alloc", "borrows": "all"},
+  {"description": "sl_free(obj)", "match": "sl_free", "frees": 0},
+  {"description": "checked malloc (free() is built into borrIR)", "match": "bird_xmalloc", "returns": "alloc"},
+  {"description": "checked realloc", "match": "bird_xrealloc", "returns": "alloc", "frees": 0},
+  {"description": "whole pages", "match": "alloc_page", "returns": "alloc"},
+  {"description": "free_page(p)", "match": "free_page", "frees": 0},
+
+  {"description": "new resources", "match": "ralloc|rp_newf?|lp_new|sl_new|ev_new|tm_new|sock_new|olock_new|rf_open", "returns": "alloc", "borrows": "all"},
+  {"description": "rfree(resource)", "match": "rfree", "frees": 0},
+  {"description": "linpool allocations belong to the linpool", "match": "lp_alloc[uz]?|lp_flush|lp_save|lp_restore|lp_strdup", "borrows": "all"},
+
+  {"description": "new temporary route", "match": "rte_get_temp", "returns": "alloc"},
+  {"description": "rte_free(e)", "match": "rte_free", "frees": 0},
+  {"description": "rte_update2(c, n, new, src) takes the route", "match": "rte_update2", "moves": 2, "borrows": [0, 1]},
+  {"description": "rte_update3(c, n, new, src) takes the route", "match": "rte_update3", "moves": 2, "borrows": [0, 1]},
+
+  {"description": "BFD loops", "match": "birdloop_new", "returns": "alloc"},
+  {"description": "birdloop_free(loop)", "match": "birdloop_free", "frees": 0},
+
+  {"description": "printing keeps nothing", "match": "log|log_rl|log_msg|debug|bug|die|cf_error|cf_warn|cli_msg|cli_printf|b?v?s?n?printf|b?v?sn?printf|buffer_print|fprintf|bstrcmp", "borrows": "all"}
+]
