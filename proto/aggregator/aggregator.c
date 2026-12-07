@@ -237,6 +237,10 @@ aggregator_bucket_update(struct aggregator_proto *p, struct aggregator_bucket *b
 
     bucket->last_src = new_src;
   }
+
+  /* An accepted route was consumed by rte_update2() */
+  if (fret != F_ACCEPT)
+    rte_free(new);
 }
 
 /*
