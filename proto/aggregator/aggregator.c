@@ -584,10 +584,8 @@ aggregator_rt_notify(struct proto *P, struct channel *src_ch, net *net, rte *new
       HASH_INSERT2(p->buckets, AGGR_BUCK, p->p.pool, new_bucket);
     }
 
-    /* Store the route attributes */
-    if (rta_is_cached(new->attrs))
-      rta_clone(new->attrs);
-    else
+    /* Cache the route attributes, this reference belongs to the new route */
+    if (!rta_is_cached(new->attrs))
       new->attrs = rta_lookup(new->attrs);
 
     /* Insert the new route into the bucket */
@@ -596,6 +594,7 @@ aggregator_rt_notify(struct proto *P, struct channel *src_ch, net *net, rte *new
       .bucket = new_bucket,
       .rte = *new,
     };
+    arte->rte.attrs = rta_clone(new->attrs);
     arte->rte.next = new_bucket->rte,
     new_bucket->rte = &arte->rte;
     new_bucket->count++;
