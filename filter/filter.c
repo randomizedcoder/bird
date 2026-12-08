@@ -328,22 +328,12 @@ f_run_args(const struct filter *filter, struct rte **rte, struct linpool *tmp_po
   return fret;
 }
 
-/**
- * f_eval_rte - run a filter line for an uncached route
- * @expr: filter line to run
- * @rte: route being filtered, may be modified
- * @tmp_pool: all filter allocations go from this pool
- *
- * This specific filter entry point runs the given filter line
- * (which must not have any arguments) on the given route.
- *
- * The route MUST NOT have REF_COW set and its attributes MUST NOT
- * be cached by rta_lookup().
- */
-
-enum filter_return
-f_eval_rte(const struct f_line *expr, struct rte **rte, struct linpool *tmp_pool, uint argc, const struct f_val *argv, struct f_val *pres)
+static enum filter_return
+f_eval_rte_(const struct f_line *expr, struct rte **rte, struct linpool *tmp_pool, uint argc, const struct f_val *argv, struct f_val *pres, int cached)
 {
+  ASSERT_DIE(!((*rte)->flags & REF_COW));
+  ASSERT_DIE(!!rta_is_cached((*rte)->attrs) == cached);
+
   filter_state = (struct filter_state) {
     .stack = &filter_stack,
     .rte = rte,
@@ -352,7 +342,42 @@ f_eval_rte(const struct f_line *expr, struct rte **rte, struct linpool *tmp_pool
 
   LOG_BUFFER_INIT(filter_state.buf);
 
+  /* No need to free old_rta, a borrowed cached RTA is kept alive by its owner */
   return interpret(&filter_state, expr, argc, argv, pres);
+}
+
+/**
+ * f_eval_rte - run a filter line for an uncached route
+ * @expr: filter line to run
+ * @rte: route being filtered, may be modified
+ * @tmp_pool: all filter allocations go from this pool
+ *
+ * This specific filter entry point runs the given filter line on the given
+ * route. The route MUST NOT have REF_COW set and its attributes MUST NOT be
+ * cached by rta_lookup().
+ */
+
+enum filter_return
+f_eval_rte(const struct f_line *expr, struct rte **rte, struct linpool *tmp_pool, uint argc, const struct f_val *argv, struct f_val *pres)
+{
+  return f_eval_rte_(expr, rte, tmp_pool, argc, argv, pres, 0);
+}
+
+/**
+ * f_eval_rte_borrowed - run a filter line for a route with borrowed attributes
+ * @expr: filter line to run
+ * @rte: private route with borrowed cached attributes, may be modified
+ * @tmp_pool: all filter allocations go from this pool
+ *
+ * Like f_eval_rte(), but the route attributes MUST be cached and are borrowed
+ * from another route. If modified, they are copied to @tmp_pool. The original
+ * cached attributes are never released by this function.
+ */
+
+enum filter_return
+f_eval_rte_borrowed(const struct f_line *expr, struct rte **rte, struct linpool *tmp_pool, uint argc, const struct f_val *argv, struct f_val *pres)
+{
+  return f_eval_rte_(expr, rte, tmp_pool, argc, argv, pres, 1);
 }
 
 /*

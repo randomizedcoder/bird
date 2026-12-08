@@ -448,6 +448,10 @@ aggregator_rt_notify(struct proto *P, struct channel *src_ch, net *net, rte *new
     if (old_route && rte_same(&old_route->rte, new))
       return;
 
+    /* Cache the route attributes, this reference belongs to the new route */
+    if (!rta_is_cached(new->attrs))
+      new->attrs = rta_lookup(new->attrs);
+
     /* Evaluate route attributes. */
     struct aggregator_bucket *tmp_bucket = sl_allocz(p->bucket_slab);
 
@@ -460,17 +464,22 @@ aggregator_rt_notify(struct proto *P, struct channel *src_ch, net *net, rte *new
       {
         case AGGR_ITEM_TERM: {
           const struct f_line *line = p->aggr_on[val_idx].line;
-          struct rte *rt1 = new;
-          enum filter_return fret = f_eval_rte(line, &new, rte_update_pool, 0, NULL, pos);
 
-          if (rt1 != new)
-          {
-            rte_free(rt1);
+          /*
+           * Run on a private shallow copy, as the rule may modify the route.
+           * The attributes are cached, so they get copied before any change.
+           * The copy holds no references, there is nothing to free.
+           */
+          struct rte tmp = *new, *rt1 = &tmp;
+          tmp.flags &= ~REF_COW;
+
+          enum filter_return fret = f_eval_rte_borrowed(line, &rt1, rte_update_pool, 0, NULL, pos);
+
+          if (tmp.attrs != new->attrs)
             log(L_WARN "Aggregator rule modifies the route, reverting");
-          }
 
           if (fret > F_RETURN)
-            log(L_WARN "%s.%s: Wrong number of items left on stack after evaluation of aggregation list", rt1->src->proto->name, rt1->sender->name);
+            log(L_WARN "%s.%s: Wrong number of items left on stack after evaluation of aggregation list", new->src->proto->name, new->sender->name);
 
 	  switch (pos->type) {
 	    case T_VOID:
@@ -583,10 +592,6 @@ aggregator_rt_notify(struct proto *P, struct channel *src_ch, net *net, rte *new
       new_bucket = tmp_bucket;
       HASH_INSERT2(p->buckets, AGGR_BUCK, p->p.pool, new_bucket);
     }
-
-    /* Cache the route attributes, this reference belongs to the new route */
-    if (!rta_is_cached(new->attrs))
-      new->attrs = rta_lookup(new->attrs);
 
     /* Insert the new route into the bucket */
     struct aggregator_route *arte = sl_alloc(p->route_slab);
